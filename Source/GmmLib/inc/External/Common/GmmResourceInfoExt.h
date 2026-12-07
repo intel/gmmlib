@@ -370,7 +370,8 @@ typedef union GMM_DRIVERPROTECTION_BITS
     struct
     {
         uint64_t PATIndex        : 5; // PATIndex
-        uint64_t Reserved        : 25;
+        uint64_t Reserved        : 24;
+		uint64_t UMDMapping      : 1;  // Differentiate UMD mappings
         uint64_t CacheableNoSnoop: 1;  // disregard OS's coherent request in UpdatePageTable
         uint64_t CompressionEnReq: 1;  // C/NC request from UMD
         uint64_t Reserved1       : 32; //DO NOT SET !! Reserved for OS Refer: D3DGPU_UNIQUE_DRIVER_PROTECTION

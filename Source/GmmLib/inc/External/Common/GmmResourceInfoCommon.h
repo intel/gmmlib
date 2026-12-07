@@ -2180,6 +2180,7 @@ namespace GmmLib
 
 	        bool IscompressionEn              = DriverProtection.CompressionEnReq ? true : false;
 	        DriverProtection.CacheableNoSnoop = false;
+			DriverProtection.UMDMapping       = true; 
 
 	        DriverProtection.PATIndex = GetGmmLibContext()->GetCachePolicyObj()->CachePolicyGetPATIndex(NULL, Usage, &IscompressionEn, (bool)(Surf.Flags.Info.Cacheable));
 
