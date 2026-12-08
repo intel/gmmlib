@@ -612,6 +612,13 @@ GMM_STATUS GmmLib::GmmTextureCalc::FillTexPitchAndSize(GMM_TEXTURE_INFO * pTexIn
 	}
 	
 	
+    // Fail a zero pitch
+    if (pTexInfo->Pitch == 0)
+    {
+        GMM_ASSERTDPF(0, "Surface pitch is zero!");
+        Status = GMM_ERROR;
+    }
+
 	if((GFX_GET_CURRENT_PRODUCT(pPlatform->Platform) >= IGFX_METEORLAKE))
     {
 	    pTexInfo->OffsetInfo.PlaneXe_LPG.PhysicalPitch = pTexInfo->Pitch;
