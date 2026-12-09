@@ -30,6 +30,8 @@ OTHER DEALINGS IN THE SOFTWARE.
 /////////////////////////////////////////////////////////////////////////////////////
 uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::Is64KBPageSuitable()
 {
+    const SKU_FEATURE_TABLE &SkuTable = GetGmmLibContext()->GetSkuTable();
+
     bool Ignore64KBPadding = false;
     //!!!! DO NOT USE GetSizeSurface() as it returns the padded size and not natural size.
     GMM_GFX_SIZE_T Size = Surf.Size + AuxSurf.Size + AuxSecSurf.Size;
@@ -42,7 +44,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::Is64KBPageSuitable()
        Surf.Flags.Gpu.CameraCapture ||
        Surf.Flags.Info.KernelModeMapped ||
        (Surf.Flags.Gpu.S3d && !Surf.Flags.Gpu.S3dDx &&
-        !GetGmmLibContext()->GetSkuTable().FtrDisplayEngineS3d)
+        !SkuTable.FtrDisplayEngineS3d)
 #if(LHDM)
        || (Surf.Flags.Info.AllowVirtualPadding &&
            ExistingSysMem.hParentAllocation)
@@ -52,11 +54,11 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::Is64KBPageSuitable()
         Ignore64KBPadding = true;
     }
 
-    if(GetGmmLibContext()->GetSkuTable().FtrLocalMemory)
+    if(SkuTable.FtrLocalMemory)
      {
         Ignore64KBPadding |= (Surf.Flags.Info.Shared && !Surf.Flags.Info.NotLockable);
-	Ignore64KBPadding |= ((GetGmmLibContext()->GetSkuTable().FtrLocalMemoryAllows4KB) && (Surf.Flags.Info.NoOptimizationPadding && !GFX_IS_ALIGNED(Size, GMM_KBYTE(64))));	
-        Ignore64KBPadding |= ((GetGmmLibContext()->GetSkuTable().FtrLocalMemoryAllows4KB || Surf.Flags.Info.NonLocalOnly) && (((Size * (100 + (GMM_GFX_SIZE_T)GetGmmLibContext()->GetAllowedPaddingFor64KbPagesPercentage())) / 100) < GFX_ALIGN(Size, GMM_KBYTE(64))));
+	Ignore64KBPadding |= ((SkuTable.FtrLocalMemoryAllows4KB) && (Surf.Flags.Info.NoOptimizationPadding && !GFX_IS_ALIGNED(Size, GMM_KBYTE(64))));	
+        Ignore64KBPadding |= ((SkuTable.FtrLocalMemoryAllows4KB || Surf.Flags.Info.NonLocalOnly) && (((Size * (100 + (GMM_GFX_SIZE_T)GetGmmLibContext()->GetAllowedPaddingFor64KbPagesPercentage())) / 100) < GFX_ALIGN(Size, GMM_KBYTE(64))));
     }
     else
     {
@@ -69,7 +71,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::Is64KBPageSuitable()
     }
 
     // If 64KB paging is enabled pad out the resource to 64KB alignment
-    if(GetGmmLibContext()->GetSkuTable().FtrWddm2_1_64kbPages &&
+    if(SkuTable.FtrWddm2_1_64kbPages &&
        // Ignore the padding for the above VirtualPadding or ESM cases
        (!Ignore64KBPadding) &&
        // Resource must be 64KB aligned
@@ -434,6 +436,8 @@ GMM_STATUS GMM_STDCALL GmmLib::GmmResourceInfoCommon::Create(Context &GmmLibCont
     pGmmUmdLibContext = reinterpret_cast<uint64_t>(&GmmLibContext);
     __GMM_ASSERTPTR(pGmmUmdLibContext, GMM_ERROR);
 
+    const SKU_FEATURE_TABLE &SkuTable = GetGmmLibContext()->GetSkuTable();
+
     if(CreateParams.Flags.Info.ExistingSysMem &&
        (CreateParams.Flags.Info.TiledW ||
         CreateParams.Flags.Info.TiledX ||
@@ -504,10 +508,10 @@ GMM_STATUS GMM_STDCALL GmmLib::GmmResourceInfoCommon::Create(Context &GmmLibCont
             if(Surf.Flags.Gpu.IndirectClearColor ||
                Surf.Flags.Gpu.ColorDiscard)
             {
-                if(GetGmmLibContext()->GetSkuTable().FtrFlatPhysCCS && AuxSurf.Type == RESOURCE_INVALID)
+                if(SkuTable.FtrFlatPhysCCS && AuxSurf.Type == RESOURCE_INVALID)
                 {
                     //ie only AuxType is CCS, doesn't exist with FlatCCS, enable it for CC
-                    if (!GetGmmLibContext()->GetSkuTable().FtrXe2Compression || (GetGmmLibContext()->GetSkuTable().FtrXe2Compression &&
+                    if (!SkuTable.FtrXe2Compression || (SkuTable.FtrXe2Compression &&
 			(!(((GMM_AIL_STRUCT *)(GetGmmClientContext()->GmmGetAIL()))->AilDisableXe2CompressionRequest)) &&
                         (Surf.MSAA.NumSamples > 1)))
                     {
@@ -516,7 +520,7 @@ GMM_STATUS GMM_STDCALL GmmLib::GmmResourceInfoCommon::Create(Context &GmmLibCont
                 }
                 if (!Surf.Flags.Gpu.TiledResource)
                 {
-                    if (!GetGmmLibContext()->GetSkuTable().FtrXe2Compression)
+                    if (!SkuTable.FtrXe2Compression)
                     {
                         AuxSurf.CCSize = PAGE_SIZE; // 128bit Float Value + 32bit RT Native Value + Padding.
                         AuxSurf.Size += PAGE_SIZE;
@@ -533,7 +537,7 @@ GMM_STATUS GMM_STDCALL GmmLib::GmmResourceInfoCommon::Create(Context &GmmLibCont
                 }
                 else
                 {
-                    if (!GetGmmLibContext()->GetSkuTable().FtrXe2Compression)
+                    if (!SkuTable.FtrXe2Compression)
                     {
                         AuxSurf.CCSize = GMM_KBYTE(64); // 128bit Float Value + 32bit RT Native Value + Padding.
                         AuxSurf.Size += GMM_KBYTE(64);
@@ -689,7 +693,7 @@ GMM_STATUS GMM_STDCALL GmmLib::GmmResourceInfoCommon::Create(Context &GmmLibCont
         }
     }
 
-    if(Is64KBPageSuitable() && GetGmmLibContext()->GetSkuTable().FtrLocalMemory)
+    if(Is64KBPageSuitable() && SkuTable.FtrLocalMemory)
     {
         // BaseAlignment can be greater than 64KB and needs to be aligned to 64KB
         Surf.Alignment.BaseAlignment = GFX_MAX(GFX_ALIGN(Surf.Alignment.BaseAlignment, GMM_KBYTE(64)), GMM_KBYTE(64));
@@ -918,6 +922,8 @@ void GmmLib::GmmResourceInfoCommon::UpdateUnAlignedParams()
 /////////////////////////////////////////////////////////////////////////////////////
 uint64_t GmmLib::GmmResourceInfoCommon::GetFastClearWidth(uint32_t MipLevel)
 {
+    const SKU_FEATURE_TABLE &SkuTable = GetGmmLibContext()->GetSkuTable();
+
     uint64_t width      = 0;
     uint64_t mipWidth   = GetMipWidth(MipLevel);
     uint32_t numSamples = GetNumSamples();
@@ -931,7 +937,7 @@ uint64_t GmmLib::GmmResourceInfoCommon::GetFastClearWidth(uint32_t MipLevel)
     }
     else if(numSamples == 2 || numSamples == 4)
     {
-        if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression)
+        if (SkuTable.FtrXe2Compression)
         {
             width = GFX_ALIGN(mipWidth, 64) / 64;
         }
@@ -942,7 +948,7 @@ uint64_t GmmLib::GmmResourceInfoCommon::GetFastClearWidth(uint32_t MipLevel)
     }
     else if(numSamples == 8)
     {
-        if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression)
+        if (SkuTable.FtrXe2Compression)
         {
             width = GFX_ALIGN(mipWidth, 16) / 16;
         }
@@ -953,7 +959,7 @@ uint64_t GmmLib::GmmResourceInfoCommon::GetFastClearWidth(uint32_t MipLevel)
     }
     else // numSamples == 16
     {
-        if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression)
+        if (SkuTable.FtrXe2Compression)
         {
             width = GFX_ALIGN(mipWidth, 8) / 8;
         }
@@ -1392,6 +1398,8 @@ GMM_STATUS GMM_STDCALL GmmLib::GmmResourceInfoCommon::GetOffset(GMM_REQ_OFFSET_I
 /////////////////////////////////////////////////////////////////////////////////////
 uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::CpuBlt(GMM_RES_COPY_BLT *pBlt)
 {
+    const SKU_FEATURE_TABLE &SkuTable = GetGmmLibContext()->GetSkuTable();
+
 #define REQUIRE(e)       \
     if(!(e))             \
     {                    \
@@ -1737,7 +1745,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::CpuBlt(GMM_RES_COPY_BLT *pBlt
                     !(pTexInfo->Flags.Info.TiledYf ||
                       GMM_IS_64KB_TILE(pTexInfo->Flags)))
             {
-                if(GetGmmLibContext()->GetSkuTable().FtrTileY)
+                if(SkuTable.FtrTileY)
                  {
                     SwizzledSurface.pSwizzle = &INTEL_TILE_Y;
                 }
@@ -1781,7 +1789,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::CpuBlt(GMM_RES_COPY_BLT *pBlt
                             SWITCH_BPP(Layout, TILE_64, , xD);    \
                             break;                              \
                         case 2:                                 \
-                            if(GetGmmLibContext()->GetSkuTable().FtrXe2PlusTiling)\
+                            if(SkuTable.FtrXe2PlusTiling)\
                             { \
                                 SWITCH_BPP(Layout, TILE_64_V2, MSAA2_, xD); \
                             }\
@@ -1791,7 +1799,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::CpuBlt(GMM_RES_COPY_BLT *pBlt
                             } \
                             break;                              \
                         case 4:                                 \
-                            if(GetGmmLibContext()->GetSkuTable().FtrXe2PlusTiling)\
+                            if(SkuTable.FtrXe2PlusTiling)\
                             { \
                                 SWITCH_BPP(Layout, TILE_64_V2, MSAA4_, xD); \
                             }\
@@ -1801,7 +1809,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::CpuBlt(GMM_RES_COPY_BLT *pBlt
                             } \
                             break; \
                         case 8:                                 \
-                            if(GetGmmLibContext()->GetSkuTable().FtrXe2PlusTiling)\
+                            if(SkuTable.FtrXe2PlusTiling)\
                             { \
                                 SWITCH_BPP(Layout, TILE_64_V2, MSAA8_, xD); \
                             }\
@@ -1811,7 +1819,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::CpuBlt(GMM_RES_COPY_BLT *pBlt
                             } \
                             break; \
                         case 16:                                \
-                            if(GetGmmLibContext()->GetSkuTable().FtrXe2PlusTiling)\
+                            if(SkuTable.FtrXe2PlusTiling)\
                             { \
                                 SWITCH_BPP(Layout, TILE_64_V2, MSAA16_, xD); \
                             }\
@@ -1857,13 +1865,13 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::CpuBlt(GMM_RES_COPY_BLT *pBlt
                     }
                     else if(GMM_IS_64KB_TILE(pTexInfo->Flags))
                     {
-                        if(GetGmmLibContext()->GetSkuTable().FtrTileY)
+                        if(SkuTable.FtrTileY)
                         {
                             SWITCH_BPP(INTEL, TILE_YS, , 3D_);
                         }
                         else
                         {
-                            if (GetGmmLibContext()->GetSkuTable().FtrXe2PlusTiling)
+                            if (SkuTable.FtrXe2PlusTiling)
                             {
                                 SWITCH_BPP(INTEL, TILE_64_V2, , 3D_);
                             }
@@ -1882,7 +1890,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::CpuBlt(GMM_RES_COPY_BLT *pBlt
                     }
                     else if(GMM_IS_64KB_TILE(pTexInfo->Flags))
                     {
-                        if(GetGmmLibContext()->GetSkuTable().FtrTileY)
+                        if(SkuTable.FtrTileY)
                         {
                             SWITCH_MSAA(INTEL, TILE_YS, );
                         }

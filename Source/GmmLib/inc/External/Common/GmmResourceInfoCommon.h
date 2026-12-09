@@ -493,6 +493,8 @@ namespace GmmLib
             /////////////////////////////////////////////////////////////////////////////////////
             GMM_INLINE_VIRTUAL GMM_INLINE_EXPORTED uint32_t GMM_STDCALL GetRenderPitchTiles()
             {
+                const SKU_FEATURE_TABLE &SkuTable = GetGmmLibContext()->GetSkuTable();
+
                 uint32_t               PitchInTiles;
                 const GMM_PLATFORM_INFO   *pPlatform;
                 GMM_TILE_MODE       TileMode;
@@ -516,7 +518,7 @@ namespace GmmLib
                         {
                             case 2:
 			                    MSAASpecialFactorForDepthAndStencil = 2;
-			                    if (GetGmmLibContext()->GetSkuTable().FtrXe2PlusTiling && (Surf.BitsPerPixel == 128))
+			                    if (SkuTable.FtrXe2PlusTiling && (Surf.BitsPerPixel == 128))
 			                    {
 			                        MSAASpecialFactorForDepthAndStencil = 1;
 			                    }
@@ -526,28 +528,28 @@ namespace GmmLib
                                 break;
                             case 8:
 			                    MSAASpecialFactorForDepthAndStencil = 4;
-			                    if (GetGmmLibContext()->GetSkuTable().FtrXe2PlusTiling)
+			                    if (SkuTable.FtrXe2PlusTiling)
 			                    {
 			                        if (Surf.BitsPerPixel == 32 || Surf.BitsPerPixel == 8)
 			                        {
 			                            MSAASpecialFactorForDepthAndStencil = 2;
 			                        }
 			                    }
-			                    else if (!GetGmmLibContext()->GetSkuTable().FtrTileY && !GetGmmLibContext()->GetSkuTable().FtrXe2PlusTiling)
+			                    else if (!SkuTable.FtrTileY && !SkuTable.FtrXe2PlusTiling)
 			                    {
 			                        MSAASpecialFactorForDepthAndStencil = 2; // same as 4X
 			                    }
 			                    break;
                             case 16:
                                 MSAASpecialFactorForDepthAndStencil = 4;
-			                    if (GetGmmLibContext()->GetSkuTable().FtrXe2PlusTiling)
+			                    if (SkuTable.FtrXe2PlusTiling)
 			                    {
 			                        if (Surf.BitsPerPixel == 64)
 			                        {
 			                            MSAASpecialFactorForDepthAndStencil = 8;
 			                        }
 			                    }
-			                    else if (!GetGmmLibContext()->GetSkuTable().FtrTileY && !GetGmmLibContext()->GetSkuTable().FtrXe2PlusTiling)
+			                    else if (!SkuTable.FtrTileY && !SkuTable.FtrXe2PlusTiling)
 			                    {
 			                        MSAASpecialFactorForDepthAndStencil = 2; // same as 4X
 			                    }
@@ -1132,6 +1134,8 @@ namespace GmmLib
             /////////////////////////////////////////////////////////////////////////////////////
             GMM_INLINE_VIRTUAL GMM_INLINE_EXPORTED GMM_GFX_SIZE_T GMM_STDCALL GetUnifiedAuxSurfaceOffset(GMM_UNIFIED_AUX_TYPE GmmAuxType)
             {
+                const SKU_FEATURE_TABLE &SkuTable = GetGmmLibContext()->GetSkuTable();
+
                 GMM_GFX_SIZE_T Offset = 0;
 		const GMM_PLATFORM_INFO *pPlatform;
 		pPlatform = (GMM_PLATFORM_INFO *)GMM_OVERRIDE_EXPORTED_PLATFORM_INFO(&Surf, GetGmmLibContext());
@@ -1167,7 +1171,7 @@ namespace GmmLib
                     {
                         Offset = Surf.Size + AuxSurf.UnpaddedSize;
 			
-			if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression
+			if (SkuTable.FtrXe2Compression
 #ifndef __GMM_KMD__
                         && !(((GMM_AIL_STRUCT *)(GetGmmClientContext()->GmmGetAIL()))->AilDisableXe2CompressionRequest)
 #endif
@@ -1208,7 +1212,7 @@ namespace GmmLib
                     Offset = 0;
                 }
 
-                if((GetGmmLibContext()->GetSkuTable().FtrFlatPhysCCS) && !Surf.Flags.Gpu.ProceduralTexture &&
+                if((SkuTable.FtrFlatPhysCCS) && !Surf.Flags.Gpu.ProceduralTexture &&
                     (GmmAuxType == GMM_AUX_CCS || GmmAuxType == GMM_AUX_ZCS ||
                     GmmAuxType == GMM_AUX_Y_CCS || GmmAuxType == GMM_AUX_UV_CCS))
                 {
@@ -1225,6 +1229,8 @@ namespace GmmLib
             /////////////////////////////////////////////////////////////////////////////////////
             GMM_INLINE_VIRTUAL GMM_INLINE_EXPORTED GMM_GFX_SIZE_T GMM_STDCALL GetSizeAuxSurface(GMM_UNIFIED_AUX_TYPE GmmAuxType)
             {
+                const SKU_FEATURE_TABLE &SkuTable = GetGmmLibContext()->GetSkuTable();
+
                 if (GmmAuxType == GMM_AUX_SURF)
                 {
                     return (AuxSurf.Size + AuxSecSurf.Size);
@@ -1232,7 +1238,7 @@ namespace GmmLib
                 else if (GmmAuxType == GMM_AUX_CCS || GmmAuxType == GMM_AUX_HIZ || GmmAuxType == GMM_AUX_MCS)
                 {
                     if(GmmAuxType == GMM_AUX_CCS &&
-                       GetGmmLibContext()->GetSkuTable().FtrFlatPhysCCS && !Surf.Flags.Gpu.ProceduralTexture)
+                       SkuTable.FtrFlatPhysCCS && !Surf.Flags.Gpu.ProceduralTexture)
                     {
                         return 0;
                     }
@@ -1259,7 +1265,7 @@ namespace GmmLib
                     }
                     else
                     {
-			if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression
+			if (SkuTable.FtrXe2Compression
 #ifndef __GMM_KMD__
                             && !(((GMM_AIL_STRUCT *)(GetGmmClientContext()->GmmGetAIL()))->AilDisableXe2CompressionRequest)
 #endif
@@ -2002,12 +2008,14 @@ namespace GmmLib
             /////////////////////////////////////////////////////////////////////////////////////
             GMM_INLINE_VIRTUAL GMM_INLINE_EXPORTED GMM_GFX_SIZE_T GMM_STDCALL GetFlatPhysCcsSize()
             {
-                if((GetGmmLibContext()->GetSkuTable().FtrFlatPhysCCS) &&
+                const SKU_FEATURE_TABLE &SkuTable = GetGmmLibContext()->GetSkuTable();
+
+                if((SkuTable.FtrFlatPhysCCS) &&
                     !(Surf.Flags.Info.AllowVirtualPadding ||
                         Surf.Flags.Info.ExistingSysMem ||
                         Surf.Flags.Info.NonLocalOnly))
                 {
-		    if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression)
+		    if (SkuTable.FtrXe2Compression)
 		    {
 			return GFX_CEIL_DIV(Surf.Size, 512);
 		    }

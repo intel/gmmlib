@@ -31,13 +31,17 @@ OTHER DEALINGS IN THE SOFTWARE.
 /////////////////////////////////////////////////////////////////////////////////////
 bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &CreateParams)
 {
+    const SKU_FEATURE_TABLE &SkuTable = GetGmmLibContext()->GetSkuTable();
+    const WA_TABLE &WaTable = GetGmmLibContext()->GetWaTable();
+    const GMM_PLATFORM_INFO &PlatformInfo = GetGmmLibContext()->GetPlatformInfo();
+
     uint32_t BitsPerPixel;
     uint8_t  Optimize64KBTile = 0;
 
     if((CreateParams.Format > GMM_FORMAT_INVALID) &&
        (CreateParams.Format < GMM_RESOURCE_FORMATS))
     {
-        BitsPerPixel = GetGmmLibContext()->GetPlatformInfo().FormatTable[CreateParams.Format].Element.BitsPer;
+        BitsPerPixel = PlatformInfo.FormatTable[CreateParams.Format].Element.BitsPer;
     }
     else
     {
@@ -45,7 +49,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
         return false;
     }
     {
-        if ((GetGmmLibContext()->GetSkuTable().FtrXe2Compression) &&
+        if ((SkuTable.FtrXe2Compression) &&
             (CreateParams.Type == RESOURCE_BUFFER) &&
             (CreateParams.Flags.Info.Linear) &&
             (CreateParams.Flags.Gpu.FlipChain))
@@ -69,7 +73,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
             {
                 CreateParams.Flags.Info.Linear = true;
 
-                if ((GetGmmLibContext()->GetSkuTable().FtrXe2Compression) &&
+                if ((SkuTable.FtrXe2Compression) &&
                     CreateParams.Flags.Gpu.FlipChain && (CreateParams.Type == RESOURCE_BUFFER))
                 {
                     CreateParams.Flags.Info.Linear = false;
@@ -77,7 +81,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
                 }
 	    }
 
-            if(GetGmmLibContext()->GetSkuTable().FtrTileY)
+            if(SkuTable.FtrTileY)
             {
 
                 CreateParams.Flags.Info.TiledYs |= CreateParams.Flags.Info.StdSwizzle || CreateParams.Flags.Gpu.TiledResource;
@@ -87,7 +91,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
                 CreateParams.Flags.Info.TiledY = true;
 
                 // Pre-Gen11 Planar
-                if(GmmIsPlanar(CreateParams.Format) && (GFX_GET_CURRENT_RENDERCORE(GetGmmLibContext()->GetPlatformInfo().Platform) < IGFX_GEN11_CORE))
+                if(GmmIsPlanar(CreateParams.Format) && (GFX_GET_CURRENT_RENDERCORE(PlatformInfo.Platform) < IGFX_GEN11_CORE))
                 {
                     CreateParams.Flags.Info.TiledX = true;
                 }
@@ -103,7 +107,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
                 {
                     GMM_ASSERTDPF(!CreateParams.Flags.Info.StdSwizzle, "StdSwizzle not supported on current platform");
 
-                    if(!GetGmmLibContext()->GetSkuTable().FtrForceTile4) // FtrForceTile4 should never be set by default, used for debug purpose only
+                    if(!SkuTable.FtrForceTile4) // FtrForceTile4 should never be set by default, used for debug purpose only
                     {
                         // Default Tiling is set to Tile64 on FtrTileY disabled platforms
                         uint8_t IsYUVSurface = GmmIsPlanar(CreateParams.Format) ||
@@ -116,7 +120,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
 
 			CreateParams.Flags.Info.Tile4 = ((!GMM_IS_SUPPORTED_BPP_ON_TILE_64_YF_YS(BitsPerPixel)) ||            // 24,48,96 bpps are not supported on Tile64, Tile4 is bpp independent
                                                          ((CreateParams.Type == RESOURCE_3D) && (CreateParams.Flags.Gpu.Depth || CreateParams.Flags.Gpu.SeparateStencil)) ||
-                                                         ((!GetGmmLibContext()->GetSkuTable().FtrDisplayDisabled) &&
+                                                         ((!SkuTable.FtrDisplayDisabled) &&
                                                           (CreateParams.Flags.Gpu.FlipChain || CreateParams.Flags.Gpu.Overlay)
                                                           ) ||
 							  IsYUVSurface || IsYCrCbSurface);
@@ -141,7 +145,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
                     GMM_ASSERTDPF(0, "Tile Yf/Ys not supported on given platform");
 
                     // Overrides the flags.
-                    if(GetGmmLibContext()->GetSkuTable().FtrForceTile4)// FtrForceTile4 should never be set by default, used for debug purpose only.
+                    if(SkuTable.FtrForceTile4)// FtrForceTile4 should never be set by default, used for debug purpose only.
                     {
                         CreateParams.Flags.Info.Tile64 = CreateParams.Flags.Info.TiledYs ||
                                                          (CreateParams.MSAA.NumSamples > 1) || CreateParams.Flags.Gpu.TiledResource; // Colour & Depth/Stencil(IMS) MSAA should use Tile64
@@ -156,7 +160,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
         //Convert non linear & non-tiledX tiling selection by client to proper tiling.
         else if(CreateParams.Flags.Info.Linear + CreateParams.Flags.Info.TiledX == 0)
          {
-            if(!GetGmmLibContext()->GetSkuTable().FtrTileY)
+            if(!SkuTable.FtrTileY)
             {
                 __GMM_ASSERT(!(CreateParams.Flags.Info.TiledYs ||
                                CreateParams.Flags.Info.TiledYf ||
@@ -164,7 +168,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
 
                 // On Xe_HP onwards translate UMD's TileY/TileYs request to Tile4/Tile64 respectively
                 // Exclude TileX, Linear from override
-                if((GetGmmLibContext()->GetSkuTable().FtrForceTile4) && (CreateParams.Flags.Info.TiledYs || CreateParams.Flags.Info.TiledY))
+                if((SkuTable.FtrForceTile4) && (CreateParams.Flags.Info.TiledYs || CreateParams.Flags.Info.TiledY))
                 {
                     CreateParams.Flags.Info.Tile64 =
                     CreateParams.Flags.Info.TiledYs ||
@@ -179,9 +183,9 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
                 }
 
                 // Displayable surfaces cannot be Tiled4/64.
-                __GMM_ASSERT(!GetGmmLibContext()->GetSkuTable().FtrDisplayYTiling);
+                __GMM_ASSERT(!SkuTable.FtrDisplayYTiling);
 		
-		if (GFX_GET_CURRENT_RENDERCORE(GetGmmLibContext()->GetPlatformInfo().Platform) >= IGFX_XE3_CORE)
+		if (GFX_GET_CURRENT_RENDERCORE(PlatformInfo.Platform) >= IGFX_XE3_CORE)
                 {
                     if (CreateParams.Flags.Gpu.FlipChain || CreateParams.Flags.Gpu.Overlay ||
                         CreateParams.Flags.Gpu.Presentable)
@@ -195,7 +199,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
                 }
 
                 //override displayable surfaces to TileX
-                if(GetGmmLibContext()->GetSkuTable().FtrDisplayXTiling)
+                if(SkuTable.FtrDisplayXTiling)
                 {
                     if(CreateParams.Flags.Gpu.FlipChain || CreateParams.Flags.Gpu.Overlay ||
                        CreateParams.Flags.Gpu.Presentable)
@@ -214,7 +218,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
                      CreateParams.Flags.Info.Linear);
     }
 
-    if(GetGmmLibContext()->GetSkuTable().FtrMultiTileArch)
+    if(SkuTable.FtrMultiTileArch)
     {
         // For Naive apps, UMD does not populate multi tile arch params.
         // Gmm will populate them based on the kmd assigned tile to the umd process
@@ -225,10 +229,10 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
             __GMM_ASSERT(CreateParams.MultiTileArch.LocalMemEligibilitySet == 0);
             __GMM_ASSERT(CreateParams.MultiTileArch.LocalMemPreferredSet == 0);
 
-            __GMM_ASSERT(GetGmmLibContext()->GetSkuTable().FtrAssignedGpuTile < 4);
+            __GMM_ASSERT(SkuTable.FtrAssignedGpuTile < 4);
 
 #if !__GMM_KMD__
-            GpuTile                                    = GetGmmLibContext()->GetSkuTable().FtrAssignedGpuTile;
+            GpuTile                                    = SkuTable.FtrAssignedGpuTile;
             CreateParams.MultiTileArch.GpuVaMappingSet = __BIT(GpuTile);
 #else
             GpuTile                                    = 0;
@@ -263,11 +267,11 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
 
     Surf.Flags.Info.__PreWddm2SVM =
     Surf.Flags.Info.SVM &&
-    !(GetGmmLibContext()->GetSkuTable().FtrWddm2GpuMmu ||
-      GetGmmLibContext()->GetSkuTable().FtrWddm2Svm);
+    !(SkuTable.FtrWddm2GpuMmu ||
+      SkuTable.FtrWddm2Svm);
     
-    if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression && 
-		    !(ONE_WAY_COHERENT_COMPRESSION_MODE(GetGmmLibContext()->GetPlatformInfo().Platform.eProductFamily, GetGmmLibContext()->GetWaTable().WaNoCpuCoherentCompression)))
+    if (SkuTable.FtrXe2Compression && 
+		    !(ONE_WAY_COHERENT_COMPRESSION_MODE(PlatformInfo.Platform.eProductFamily, WaTable.WaNoCpuCoherentCompression)))
     {
         if (!CreateParams.Flags.Info.NotCompressed && CreateParams.Flags.Info.Cacheable)
         {
@@ -281,14 +285,14 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
     }    
 
 #if !__GMM_KMD__ && LHDM
-    if(GetGmmLibContext()->GetWaTable().WaLLCCachingUnsupported)
+    if(WaTable.WaLLCCachingUnsupported)
     {
         Surf.Flags.Info.GttMapType = (CreateParams.Flags.Info.Cacheable) ?
                                      GMM_GTT_CACHETYPE_VLV_SNOOPED :
                                      GMM_GTT_CACHETYPE_UNCACHED;
     }
 
-    if(GetGmmLibContext()->GetSkuTable().FtrCameraCaptureCaching == false &&
+    if(SkuTable.FtrCameraCaptureCaching == false &&
        CreateParams.Flags.Gpu.CameraCapture)
     {
         Surf.Flags.Info.Cacheable = 0;
@@ -297,7 +301,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
 #endif
 
 #if(_DEBUG || _RELEASE_INTERNAL)
-    Surf.Platform = GetGmmLibContext()->GetPlatformInfo().Platform;
+    Surf.Platform = PlatformInfo.Platform;
 #endif
 
     Surf.BitsPerPixel = BitsPerPixel;
@@ -311,7 +315,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
     // Reject non displayable tiling modes
     if(Surf.Flags.Gpu.FlipChain || Surf.Flags.Gpu.Overlay)
     {
-        if(Surf.Flags.Info.TiledY && !GetGmmLibContext()->GetSkuTable().FtrDisplayYTiling)
+        if(Surf.Flags.Info.TiledY && !SkuTable.FtrDisplayYTiling)
         {
             if(Surf.Flags.Gpu.FlipChainPreferred)
             {
@@ -327,11 +331,11 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
     }
 
     // Memory optimization for 64KB tiled Surface.
-    if (!GetGmmLibContext()->GetSkuTable().FtrTileY)
+    if (!SkuTable.FtrTileY)
     {
-        if ((GetGmmLibContext()->GetSkuTable().FtrTile64Optimization) && Optimize64KBTile)
+        if ((SkuTable.FtrTile64Optimization) && Optimize64KBTile)
         {
-            if ((GetGmmLibContext()->GetWaTable().Wa_14020040029) && (Surf.Flags.Gpu.Depth))
+            if ((WaTable.Wa_14020040029) && (Surf.Flags.Gpu.Depth))
             {
                 // if SW uses Tile4 merely to reduce surface size for Depth buffers,
                 // then use Tile64 instead
@@ -368,7 +372,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
         {
             //GMM_ASSERTDPF(Surf.Flags.Gpu.HiZ, "Lossless Z compression supported when Depth+HiZ+CCS is unified");
             AuxSecSurf                           = Surf;
-            AuxSecSurf.Type                      = GetGmmLibContext()->GetSkuTable().FtrFlatPhysCCS ? RESOURCE_INVALID : AuxSecSurf.Type;
+            AuxSecSurf.Type                      = SkuTable.FtrFlatPhysCCS ? RESOURCE_INVALID : AuxSecSurf.Type;
             Surf.Flags.Gpu.HiZ                   = 0; //Its depth buffer, so clear HiZ
             AuxSecSurf.Flags.Gpu.HiZ             = 0;
             AuxSurf.Flags.Gpu.IndirectClearColor = 0; //Clear Depth flags from HiZ, contained with separate/legacy HiZ when Depth isn't compressible.
@@ -392,13 +396,13 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
                 return false;
             }
             Surf.Flags.Gpu.CCS = 1;
-            AuxSurf.Type       = GetGmmLibContext()->GetSkuTable().FtrFlatPhysCCS ? RESOURCE_INVALID : AuxSurf.Type;
+            AuxSurf.Type       = SkuTable.FtrFlatPhysCCS ? RESOURCE_INVALID : AuxSurf.Type;
         }
         else if(Surf.MSAA.NumSamples > 1 && Surf.Flags.Gpu.CCS) //MSAA+MCS+CCS
         {
             GMM_ASSERTDPF(Surf.Flags.Gpu.MCS, "Lossless MSAA supported when MSAA+MCS+CCS is unified");
             AuxSecSurf                          = Surf;
-            AuxSecSurf.Type                     = GetGmmLibContext()->GetSkuTable().FtrFlatPhysCCS ? RESOURCE_INVALID : AuxSecSurf.Type;
+            AuxSecSurf.Type                     = SkuTable.FtrFlatPhysCCS ? RESOURCE_INVALID : AuxSecSurf.Type;
             AuxSecSurf.Flags.Gpu.MCS            = 0;
             AuxSurf.Flags.Gpu.CCS               = 0;
             AuxSurf.Flags.Info.RenderCompressed = AuxSurf.Flags.Info.MediaCompressed = 0;
@@ -406,7 +410,7 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
         }
         else if(Surf.Flags.Gpu.CCS)
         {
-            AuxSurf.Type = (GetGmmLibContext()->GetSkuTable().FtrFlatPhysCCS && !Surf.Flags.Gpu.ProceduralTexture) ? RESOURCE_INVALID : AuxSurf.Type;
+            AuxSurf.Type = (SkuTable.FtrFlatPhysCCS && !Surf.Flags.Gpu.ProceduralTexture) ? RESOURCE_INVALID : AuxSurf.Type;
         }
 
         if(AuxSurf.Type != RESOURCE_INVALID &&
@@ -430,13 +434,13 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
 
     RotateInfo = CreateParams.RotateInfo;
 
-    if(GetGmmLibContext()->GetSkuTable().FtrMultiTileArch)
+    if(SkuTable.FtrMultiTileArch)
     {
         MultiTileArch = CreateParams.MultiTileArch;
     }
 
     // For Xe2 RenderCompressed and MediaCompressed to be unset
-    if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression)
+    if (SkuTable.FtrXe2Compression)
     {
         //Deny compression
         Surf.Flags.Info.RenderCompressed = 0;
@@ -454,6 +458,10 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
 /////////////////////////////////////////////////////////////////////////////////////
 uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
 {
+    const SKU_FEATURE_TABLE &SkuTable = GetGmmLibContext()->GetSkuTable();
+    const WA_TABLE &WaTable = GetGmmLibContext()->GetWaTable();
+    const GMM_PLATFORM_INFO &PlatformInfo = GetGmmLibContext()->GetPlatformInfo();
+
     __GMM_BUFFER_TYPE              Restrictions             = {0};
     const __GMM_PLATFORM_RESOURCE *pPlatformResource        = NULL;
     GMM_TEXTURE_CALC *             pTextureCalc             = NULL;
@@ -474,7 +482,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
     //in "Release" version and passes all zeros in Surf.Platform
     if(GFX_GET_CURRENT_RENDERCORE(Surf.Platform) == IGFX_UNKNOWN_CORE)
     {
-        Surf.Platform = GetGmmLibContext()->GetPlatformInfo().Platform;
+        Surf.Platform = PlatformInfo.Platform;
         // If this is a unified surface then make sure the AUX surface has the same platform info
         if(Surf.Flags.Gpu.UnifiedAuxSurface)
         {
@@ -485,14 +493,14 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
 
     if(GetGmmLibContext()->GetPlatformInfoObj() != NULL &&
        (GFX_GET_CURRENT_RENDERCORE(Surf.Platform) !=
-        GFX_GET_CURRENT_RENDERCORE(GetGmmLibContext()->GetPlatformInfo().Platform)) &&
+        GFX_GET_CURRENT_RENDERCORE(PlatformInfo.Platform)) &&
        (GetGmmLibContext()->GetOverridePlatformInfoObj() == NULL ||
         (GFX_GET_CURRENT_RENDERCORE(Surf.Platform) !=
          GFX_GET_CURRENT_RENDERCORE(GetGmmLibContext()->GetOverridePlatformInfo().Platform))))
     {
         //Ensure override is a future platform.
         __GMM_ASSERT(GFX_GET_CURRENT_RENDERCORE(Surf.Platform) >
-                     GFX_GET_CURRENT_RENDERCORE(GetGmmLibContext()->GetPlatformInfo().Platform));
+                     GFX_GET_CURRENT_RENDERCORE(PlatformInfo.Platform));
 
         GetGmmLibContext()->SetOverridePlatformInfoObj(GetGmmLibContext()->CreatePlatformInfo(Surf.Platform, true));
 
@@ -611,7 +619,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
     }
     
     // Displayable surfaces must remain Tile4
-    if(((!GetGmmLibContext()->GetSkuTable().FtrDisplayDisabled) &&
+    if(((!SkuTable.FtrDisplayDisabled) &&
         (Surf.Flags.Gpu.Overlay || Surf.Flags.Gpu.FlipChain)) &&
        (!(Surf.Flags.Info.Linear || Surf.Flags.Info.TiledX || GMM_IS_4KB_TILE(Surf.Flags))))
     {
@@ -619,7 +627,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
         goto ERROR_CASE;
     }
 
-    if(GetGmmLibContext()->GetSkuTable().FtrLocalMemory)
+    if(SkuTable.FtrLocalMemory)
     {
         GMM_ASSERTDPF(((Surf.Flags.Info.NonLocalOnly && Surf.Flags.Info.LocalOnly) == 0),
                       "Incorrect segment preference, cannot be both local and system memory.");
@@ -643,8 +651,8 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
             Surf.Flags.Info.LocalOnly    = 1;
             Surf.Flags.Info.NonLocalOnly = 0;
         }
-        if(GetGmmLibContext()->GetSkuTable().FtrFlatPhysCCS &&
-            !GetGmmLibContext()->GetSkuTable().FtrXe2Compression &&
+        if(SkuTable.FtrFlatPhysCCS &&
+            !SkuTable.FtrXe2Compression &&
            (Surf.Flags.Info.RenderCompressed ||
             Surf.Flags.Info.MediaCompressed))
         {
@@ -679,8 +687,8 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
             Surf.Flags.Info.NonLocalOnly = 1;
         }
 
-        if(GetGmmLibContext()->GetWaTable().Wa64kbMappingAt2mbGranularity &&
-           (!GetGmmLibContext()->GetSkuTable().FtrLocalMemoryAllows4KB) &&
+        if(WaTable.Wa64kbMappingAt2mbGranularity &&
+           (!SkuTable.FtrLocalMemoryAllows4KB) &&
            !Surf.Flags.Info.NonLocalOnly)
         {
             Surf.Flags.Info.LocalOnly = true;
@@ -690,7 +698,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
     else
     {
         Surf.Flags.Info.LocalOnly = false; //Zero out on iGPU
-        if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression && Surf.Flags.Info.XAdapter)
+        if (SkuTable.FtrXe2Compression && Surf.Flags.Info.XAdapter)
         {
             Surf.Flags.Info.NotCompressed     = 1; // disable compression for XAdapter resources on iGPU,
             Surf.Flags.Gpu.CCS                = 0;
@@ -699,7 +707,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
             Surf.Flags.Gpu.MCS                = 0;
         }
     }
-    if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression)
+    if (SkuTable.FtrXe2Compression)
     {
         if (Surf.Flags.Info.TiledX)
         {
@@ -717,7 +725,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
     }
 
 #ifndef __GMM_KMD__
-    if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression && (GetGmmClientContext() != NULL))
+    if (SkuTable.FtrXe2Compression && (GetGmmClientContext() != NULL))
     {
         if (((GMM_AIL_STRUCT *)(GetGmmClientContext()->GmmGetAIL()))->AilDisableXe2CompressionRequest)
         {
@@ -744,7 +752,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
 
     if((GFX_GET_CURRENT_RENDERCORE(pPlatformResource->Platform) < IGFX_GEN9_CORE) &&
 #if(_DEBUG || _RELEASE_INTERNAL)
-       !GetGmmLibContext()->GetWaTable().WaDisregardPlatformChecks &&
+       !WaTable.WaDisregardPlatformChecks &&
 #endif
        Surf.Flags.Gpu.MMC)
     {
@@ -759,7 +767,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
         goto ERROR_CASE;
     }
 
-    if(!GetGmmLibContext()->GetSkuTable().FtrTileY)
+    if(!SkuTable.FtrTileY)
     {
         if(Surf.Flags.Gpu.TiledResource &&
            ((Surf.Flags.Info.Linear && !(Surf.Type == RESOURCE_BUFFER)) || Surf.Flags.Info.TiledYs ||
@@ -784,7 +792,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
         }
     }
 
-    __GMM_ASSERT(!(GetGmmLibContext()->GetSkuTable().FtrTileY &&
+    __GMM_ASSERT(!(SkuTable.FtrTileY &&
                    (Surf.Flags.Info.Tile4 || Surf.Flags.Info.Tile64)));
 
     //GMM asserts that ExistingSysMem allocation (whose malloc is outside GmmLib) are either
@@ -912,11 +920,11 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
        ((GFX_GET_CURRENT_RENDERCORE(pPlatformResource->Platform) >= IGFX_GEN10_CORE) ||
         !Surf.Flags.Info.TiledYf) &&
        // Tile64 MSAA (Xe_HP)
-       (GetGmmLibContext()->GetSkuTable().FtrTileY ||
+       (SkuTable.FtrTileY ||
         !GMM_IS_64KB_TILE(Surf.Flags) ||
         (Surf.MaxLod == 0)) &&
        // Tile4 does not support MSAA
-       (GetGmmLibContext()->GetSkuTable().FtrTileY ||
+       (SkuTable.FtrTileY ||
         !GMM_IS_4KB_TILE(Surf.Flags)) &&
        // Non-Compressed/YUV...
        !GmmIsCompressed(GetGmmLibContext(), Surf.Format) &&
@@ -980,7 +988,7 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
     }
 
  //MultiTileArch params
-    if(GetGmmLibContext()->GetSkuTable().FtrMultiTileArch)
+    if(SkuTable.FtrMultiTileArch)
     {
         /*
             MultiTileArch validation criteria 
@@ -1050,8 +1058,8 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
             break;
     }
 
-    if (GetGmmLibContext()->GetSkuTable().FtrXe2Compression && 
-		    !(ONE_WAY_COHERENT_COMPRESSION_MODE(GetGmmLibContext()->GetPlatformInfo().Platform.eProductFamily, GetGmmLibContext()->GetWaTable().WaNoCpuCoherentCompression)) && 
+    if (SkuTable.FtrXe2Compression && 
+		    !(ONE_WAY_COHERENT_COMPRESSION_MODE(PlatformInfo.Platform.eProductFamily, WaTable.WaNoCpuCoherentCompression)) && 
 		    Surf.Flags.Info.Cacheable && !Surf.Flags.Info.NotCompressed)
     {
         GMM_ASSERTDPF(0, "Invalid combination Cpu Cacheable and Compression set on a platform");
