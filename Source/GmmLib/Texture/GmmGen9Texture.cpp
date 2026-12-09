@@ -598,7 +598,7 @@ void GmmLib::GmmGen9TextureCalc::Fill2DTexOffsetAddress(GMM_TEXTURE_INFO *pTexIn
 	if (pTexInfo->Flags.Wa.SlicePitchPadding64KB)
         {
             // slice pitch padding to 64KB
-            ArrayQPitch = GFX_ALIGN_NP2(ArrayQPitch * (uint32_t)pTexInfo->Pitch, GMM_KBYTE(64)) / (uint32_t)pTexInfo->Pitch;
+            ArrayQPitch = GFX_ULONG_CAST(GFX_ALIGN_NP2((uint64_t)ArrayQPitch * (uint64_t)pTexInfo->Pitch, (uint64_t)GMM_KBYTE(64)) / (uint64_t)pTexInfo->Pitch);
         }
 	
 	// Color Surf with MSAA Enabled Mutiply 4

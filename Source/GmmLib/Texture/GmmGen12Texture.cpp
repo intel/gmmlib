@@ -503,7 +503,7 @@ GMM_STATUS GMM_STDCALL GmmLib::GmmGen12TextureCalc::FillTex2D(GMM_TEXTURE_INFO *
     // slice pitch padding to 64KB
     if (pTexInfo->Flags.Wa.SlicePitchPadding64KB && (ExpandedArraySize > 1))
     {
-	BlockHeight                = GFX_CEIL_DIV(GFX_ALIGN_NP2(BlockHeight * Pitch, GMM_KBYTE(64)), Pitch);
+	BlockHeight                = GFX_ULONG_CAST(GFX_CEIL_DIV(GFX_ALIGN_NP2((uint64_t)BlockHeight * Pitch, (uint64_t)GMM_KBYTE(64)), (uint64_t)Pitch));
         pTexInfo->Alignment.QPitch = BlockHeight;
     }
 
