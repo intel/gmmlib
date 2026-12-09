@@ -369,7 +369,6 @@ GmmLib::GmmPageTableMgr::GmmPageTableMgr(GMM_DEVICE_CALLBACKS_INT *DeviceCB, uin
 
             if(status != GMM_SUCCESS)
             {
-                InitializeCriticalSection(&(ptr->PoolLock));
                 goto ERROR_CASE;
             }
         }
@@ -378,10 +377,6 @@ GmmLib::GmmPageTableMgr::GmmPageTableMgr(GMM_DEVICE_CALLBACKS_INT *DeviceCB, uin
     catch(...)
     {
         __GMM_ASSERT(false);
-        if(ptr && (AuxTTObj))
-        {
-            InitializeCriticalSection(&(ptr->PoolLock));
-        }
         goto ERROR_CASE;
     }
 
@@ -403,6 +398,11 @@ GmmLib::GmmPageTableMgr::GmmPageTableMgr(GMM_DEVICE_CALLBACKS_INT *DeviceCB, uin
     }
 
 ERROR_CASE:
+    if(ptr && ptr->AuxTTObj)
+    {
+        // The destructor deletes PoolLock when AuxTTObj exists, so make sure it is initialized.
+        InitializeCriticalSection(&(ptr->PoolLock));
+    }
     delete ptr;
     ptr = NULL;
 }
@@ -727,6 +727,7 @@ GmmLib::GmmPageTableMgr::GmmPageTableMgr()
 
     memset(&DeviceCb, 0, sizeof(GMM_DEVICE_CALLBACKS));
     memset(&DeviceCbInt, 0, sizeof(GMM_DEVICE_CALLBACKS_INT));
+    memset(&PoolLock, 0, sizeof(PoolLock));
 }
 
 
