@@ -569,6 +569,19 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
         goto ERROR_CASE;
     }
 
+    // Validate aux surface tile modes
+    if(AuxSurf.TileMode < TILE_NONE || AuxSurf.TileMode >= GMM_TILE_MODES)
+    {
+        GMM_ASSERTDPF(0, "Invalid AuxSurf TileMode usage!");
+        goto ERROR_CASE;
+    }
+
+    if(AuxSecSurf.TileMode < TILE_NONE || AuxSecSurf.TileMode >= GMM_TILE_MODES)
+    {
+        GMM_ASSERTDPF(0, "Invalid AuxSecSurf TileMode usage!");
+        goto ERROR_CASE;
+    }
+
     if(!((Surf.Format > GMM_FORMAT_INVALID) &&
          (Surf.Format < GMM_RESOURCE_FORMATS)))
     {
