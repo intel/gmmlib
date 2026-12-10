@@ -694,6 +694,13 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
             Surf.Flags.Info.LocalOnly = true;
 
         }
+
+        // Resources that will be steered into a local/pinned memory segment cannot be
+        // kept cached.
+        if (Surf.Flags.Info.Cacheable && !Surf.Flags.Info.NonLocalOnly)
+        {
+            Surf.Flags.Info.Cacheable = 0;
+        }
     }
     else
     {
