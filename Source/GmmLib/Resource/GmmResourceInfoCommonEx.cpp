@@ -972,6 +972,12 @@ uint8_t GMM_STDCALL GmmLib::GmmResourceInfoCommon::ValidateParams()
         goto ERROR_CASE;
     }
 
+    if(pTextureCalc->ValidateResourceUsage(&Surf) == 0)
+    {
+        GMM_ASSERTDPF(0, "Invalid Cache Policy usage!");
+        goto ERROR_CASE;
+    }
+
     // IndirectClearColor Restrictions
     if((Surf.Flags.Gpu.IndirectClearColor) &&
        !( //--- Legitimate IndirectClearColor Case ------------------------------------------

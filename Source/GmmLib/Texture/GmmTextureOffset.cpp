@@ -983,3 +983,28 @@ void GmmLib::GmmTextureCalc::GetBltInfoPerPlane(GMM_TEXTURE_INFO *pTexInfo, GMM_
         pBlt->Sys.pData   = (char *)pBlt->Sys.pData + uint32_t(pBlt->Blt.Height * pBlt->Sys.RowPitch);
     }
 }
+
+/////////////////////////////////////////////////////////////////////////////////////
+/// Validates the ResourceUsage passed in by clients to make sure they do not
+/// conflict or ask for unsupporting combinations/features.
+///
+/// @param[in]  GMM_TEXTURE_INFO which specify what sort of resource to create
+/// @return     1 is validation passed. 0 otherwise.
+/////////////////////////////////////////////////////////////////////////////////////
+uint8_t GmmLib::GmmTextureCalc::ValidateResourceUsage(GMM_TEXTURE_INFO *pTexInfo)
+{
+    if (pTexInfo->CachePolicy.Usage >= GMM_RESOURCE_USAGE_MAX)
+    {
+        return 0;
+    }
+
+    // XAdapter resources are only valid for the dedicated cross-adapter usage; any other
+    // Usage combined with XAdapter leads to inconsistent PAT/MOCS resolution later on.
+    if (pTexInfo->Flags.Info.XAdapter &&
+        (pTexInfo->CachePolicy.Usage != GMM_RESOURCE_USAGE_XADAPTER_SHARED_RESOURCE))
+    {
+        return 0;
+    }
+
+    return 1;
+}

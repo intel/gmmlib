@@ -386,6 +386,7 @@ namespace GmmLib
             virtual void GMM_STDCALL GetBltInfoPerPlane(GMM_TEXTURE_INFO *pTexInfo,
                                                              GMM_RES_COPY_BLT *pBlt,
                                                              uint32_t PlaneId);
+            virtual uint8_t GMM_STDCALL ValidateResourceUsage(GMM_TEXTURE_INFO *pTexInfo);
 	    /* inline functions */
     };
 
