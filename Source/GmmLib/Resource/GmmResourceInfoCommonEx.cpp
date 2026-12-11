@@ -270,18 +270,21 @@ bool GmmLib::GmmResourceInfoCommon::CopyClientParams(GMM_RESCREATE_PARAMS &Creat
     !(SkuTable.FtrWddm2GpuMmu ||
       SkuTable.FtrWddm2Svm);
     
-    if (SkuTable.FtrXe2Compression && 
-		    !(ONE_WAY_COHERENT_COMPRESSION_MODE(PlatformInfo.Platform.eProductFamily, WaTable.WaNoCpuCoherentCompression)))
+    // Xe2 disable compresison on
+    // 1. Cpu Cacheable and one way corehent compression mode not enabled
+    // 2. or Camera capture resources should always be uncompressed
+    if (SkuTable.FtrXe2Compression && !Surf.Flags.Info.NotCompressed &&
+        (
+        Surf.Flags.Gpu.CameraCapture ||
+        (!(ONE_WAY_COHERENT_COMPRESSION_MODE(PlatformInfo.Platform.eProductFamily, WaTable.WaNoCpuCoherentCompression)) &&
+         Surf.Flags.Info.Cacheable)))
     {
-        if (!CreateParams.Flags.Info.NotCompressed && CreateParams.Flags.Info.Cacheable)
-        {
-            // Disable compression
-            Surf.Flags.Info.NotCompressed     = 1;
-            Surf.Flags.Gpu.CCS                = 0;
-            Surf.Flags.Gpu.UnifiedAuxSurface  = 0;
-            Surf.Flags.Gpu.IndirectClearColor = 0;
-            Surf.Flags.Gpu.MCS                = 0;
-        }
+        // Disable compression
+        Surf.Flags.Info.NotCompressed     = 1;
+        Surf.Flags.Gpu.CCS                = 0;
+        Surf.Flags.Gpu.UnifiedAuxSurface  = 0;
+        Surf.Flags.Gpu.IndirectClearColor = 0;
+        Surf.Flags.Gpu.MCS                = 0;
     }    
 
 #if !__GMM_KMD__ && LHDM
