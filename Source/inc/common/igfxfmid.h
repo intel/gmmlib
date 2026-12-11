@@ -2046,6 +2046,16 @@ typedef enum __NATIVEGTTYPE
 
 // CRI
 #define DEV_ID_674C                             0x674C
+#define DEV_ID_674D                             0x674D
+#define DEV_ID_674E                             0x674E
+#define DEV_ID_674F                             0x674F
+#define DEV_ID_6750                             0x6750
+#define DEV_ID_6751                             0x6751
+#define DEV_ID_6752                             0x6752
+#define DEV_ID_6753                             0x6753
+#define DEV_ID_6754                             0x6754
+#define DEV_ID_6755                             0x6755
+#define DEV_ID_6756                             0x6756
 
 #define MGM_HAS     0
 
