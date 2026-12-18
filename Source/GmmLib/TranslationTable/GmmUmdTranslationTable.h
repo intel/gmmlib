@@ -173,7 +173,7 @@ namespace GmmLib
         {
 
         }
-        GmmPageTablePool(HANDLE hAlloc, GMM_RESOURCE_INFO* pGmmRes, GMM_GFX_ADDRESS SysMem, POOL_TYPE Type) :
+        GmmPageTablePool(HANDLE hAlloc, GMM_RESOURCE_INFO* pGmmRes, GMM_GFX_ADDRESS SysMem, POOL_TYPE Type, GmmClientContext* pClientCtx) :
             GmmPageTablePool()
         {
             int              DwordPoolSize;
@@ -185,17 +185,22 @@ namespace GmmLib
             NextPool       = NULL;
             NumFreeNodes   = PAGETABLE_POOL_MAX_NODES;
             PoolType       = Type;
-            if(pGmmResInfo)
+			pClientContext = pClientCtx;
+            if(!pClientContext && pGmmResInfo)
             {
                 pClientContext = pGmmResInfo->GetGmmClientContext();
             }
             pGmmLibContext = pClientContext ? pClientContext->GetLibContext() : NULL;
+            if (Type == POOL_TYPE_AUXTTL1 && !pGmmLibContext)
+            {
+                return;
+            }
             DwordPoolSize  = (Type == POOL_TYPE_AUXTTL1) ? PAGETABLE_POOL_SIZE_IN_DWORD / AUX_L1TABLE_SIZE_IN_POOLNODES_2(pGmmLibContext) : (Type == POOL_TYPE_AUXTTL2) ? PAGETABLE_POOL_SIZE_IN_DWORD / AUX_L2TABLE_SIZE_IN_POOLNODES : PAGETABLE_POOL_SIZE_IN_DWORD;
             NodeUsage      = new uint32_t[DwordPoolSize]();
             NodeBBInfo     = new SyncInfo[DwordPoolSize * 32]();
-	}
-        GmmPageTablePool(HANDLE hAlloc, GMM_RESOURCE_INFO* pGmmRes, GMM_GFX_ADDRESS GfxAdr, GMM_GFX_ADDRESS CPUAdr, POOL_TYPE Type) :
-            GmmPageTablePool(hAlloc, pGmmRes, GfxAdr, Type)
+	    }
+        GmmPageTablePool(HANDLE hAlloc, GMM_RESOURCE_INFO* pGmmRes, GMM_GFX_ADDRESS GfxAdr, GMM_GFX_ADDRESS CPUAdr, POOL_TYPE Type, GmmClientContext* pClientCtx) :
+            GmmPageTablePool(hAlloc, pGmmRes, GfxAdr, Type, pClientCtx)
         {
             CPUAddress = (CPUAdr != GfxAdr) ? CPUAdr : GfxAdr;
         }
@@ -250,6 +255,7 @@ namespace GmmLib
         bool __IsUnusedTRTTPoolOverLimit(GMM_GFX_SIZE_T * OverLimitSize);
         void ClearBBReference(void * BBQHandle);
         GMM_STATUS __DestroyPageTablePool(void * DeviceCallbacks,HANDLE hCsr);
+        bool IsValid() const { return NodeUsage != NULL && NodeBBInfo != NULL; }
     };
 
     //////////////////////////////////////////////////////////////////////////////////////////////
