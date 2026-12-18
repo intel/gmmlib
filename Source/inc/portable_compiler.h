@@ -34,7 +34,7 @@ OTHER DEALINGS IN THE SOFTWARE.
     #if defined __x86_64__
         #define __stdcall       // deprecated for x86-64
         #define __cdecl         // deprecated for x86-64
-    #elif defined(__ARM_ARCH)
+    #elif defined(__ARM_ARCH) || defined(__powerpc64__)
         #define __stdcall
         #define __cdecl
     #else
