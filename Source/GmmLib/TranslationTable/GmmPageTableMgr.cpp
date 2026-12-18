@@ -139,7 +139,23 @@ GmmLib::GMM_PAGETABLEPool *GmmLib::GmmPageTableMgr::__AllocateNodePool(uint32_t 
     PoolHnd     = Alloc.Handle;
     pGmmResInfo = (GMM_RESOURCE_INFO *)Alloc.Priv;
 
-    pTTPool = new GMM_PAGETABLEPool(PoolHnd, pGmmResInfo, Alloc.GfxVA, Alloc.CPUVA, Type);
+    pTTPool = new GMM_PAGETABLEPool(PoolHnd, pGmmResInfo, pClientContext, Alloc.GfxVA, Alloc.CPUVA, Type);
+
+    if(pTTPool && !pTTPool->IsValid())
+    {
+        // Pool could not size its node arrays (AuxL1 without a lib context): reject it and release the BO
+        __GMM_ASSERT(0);
+        GMM_DEVICE_DEALLOC Dealloc = {0};
+        GET_GMM_CLIENT_TYPE(pClientContext, ClientType);
+        Dealloc.Handle = PoolHnd;
+        Dealloc.GfxVA  = Alloc.GfxVA;
+        Dealloc.Priv   = pGmmResInfo;
+        Dealloc.hCsr   = hCsr;
+        __GmmDeviceDealloc(ClientType, &DeviceCbInt, &Dealloc, pClientContext);
+        delete pTTPool;
+        EXIT_CRITICAL_SECTION
+        return NULL;
+    }
 
 
     if(pTTPool)

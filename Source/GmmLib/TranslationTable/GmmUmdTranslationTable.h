@@ -173,7 +173,11 @@ namespace GmmLib
         {
 
         }
-        GmmPageTablePool(HANDLE hAlloc, GMM_RESOURCE_INFO* pGmmRes, GMM_GFX_ADDRESS SysMem, POOL_TYPE Type) :
+        // pClientCtx: owning client context. Must be supplied by the caller because pGmmRes can be
+        // NULL (e.g. on Linux, where __GmmDeviceAlloc does not populate Alloc.Priv). Without it the
+        // pool would size NodeUsage[] using the NULL-context fallback of
+        // AUX_L1TABLE_SIZE_IN_POOLNODES_2, while every consumer indexes it with the real lib context.
+        GmmPageTablePool(HANDLE hAlloc, GMM_RESOURCE_INFO* pGmmRes, GmmClientContext* pClientCtx, GMM_GFX_ADDRESS SysMem, POOL_TYPE Type) :
             GmmPageTablePool()
         {
             int              DwordPoolSize;
@@ -185,20 +189,32 @@ namespace GmmLib
             NextPool       = NULL;
             NumFreeNodes   = PAGETABLE_POOL_MAX_NODES;
             PoolType       = Type;
-            if(pGmmResInfo)
+            // Prefer the explicitly supplied client context; fall back to the resource info's.
+            pClientContext = pClientCtx;
+            if(!pClientContext && pGmmResInfo)
             {
                 pClientContext = pGmmResInfo->GetGmmClientContext();
             }
             pGmmLibContext = pClientContext ? pClientContext->GetLibContext() : NULL;
+            // AuxL1 sizing depends on WaAuxTable64K/16KGranular, only readable through the lib
+            // context, and every consumer indexes NodeUsage[] using that same context. Without it the
+            // correct size is unknowable, so refuse to build the pool: NodeUsage/NodeBBInfo stay NULL,
+            // IsValid() returns false and __AllocateNodePool() rejects the pool and releases the BO.
+            if(Type == POOL_TYPE_AUXTTL1 && !pGmmLibContext)
+            {
+                return;
+            }
             DwordPoolSize  = (Type == POOL_TYPE_AUXTTL1) ? PAGETABLE_POOL_SIZE_IN_DWORD / AUX_L1TABLE_SIZE_IN_POOLNODES_2(pGmmLibContext) : (Type == POOL_TYPE_AUXTTL2) ? PAGETABLE_POOL_SIZE_IN_DWORD / AUX_L2TABLE_SIZE_IN_POOLNODES : PAGETABLE_POOL_SIZE_IN_DWORD;
             NodeUsage      = new uint32_t[DwordPoolSize]();
             NodeBBInfo     = new SyncInfo[DwordPoolSize * 32]();
-	}
-        GmmPageTablePool(HANDLE hAlloc, GMM_RESOURCE_INFO* pGmmRes, GMM_GFX_ADDRESS GfxAdr, GMM_GFX_ADDRESS CPUAdr, POOL_TYPE Type) :
-            GmmPageTablePool(hAlloc, pGmmRes, GfxAdr, Type)
+        }
+        GmmPageTablePool(HANDLE hAlloc, GMM_RESOURCE_INFO* pGmmRes, GmmClientContext* pClientCtx, GMM_GFX_ADDRESS GfxAdr, GMM_GFX_ADDRESS CPUAdr, POOL_TYPE Type) :
+            GmmPageTablePool(hAlloc, pGmmRes, pClientCtx, GfxAdr, Type)
         {
             CPUAddress = (CPUAdr != GfxAdr) ? CPUAdr : GfxAdr;
         }
+        // False if the constructor could not size the node arrays (see above); such a pool must not be used.
+        bool IsValid() const { return NodeUsage != NULL && NodeBBInfo != NULL; }
         ~GmmPageTablePool()
         {
             delete[] NodeUsage;
