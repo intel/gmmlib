@@ -40,7 +40,7 @@ if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "^aarch")
     -Werror=return-type
 
     # General optimization options
-    -march=${GMMLIB_MARCH}
+    ${GMMLIB_ARCH_FLAG}
     -finline-functions
     -fno-short-enums
     -Wa,--noexecstack
