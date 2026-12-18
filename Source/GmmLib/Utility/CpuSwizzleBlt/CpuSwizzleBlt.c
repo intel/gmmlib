@@ -375,6 +375,12 @@ extern void CpuSwizzleBlt(CPU_SWIZZLE_BLT_SURFACE *pDest, CPU_SWIZZLE_BLT_SURFAC
     #include <intrin.h>
 #elif defined(__ARM_ARCH)
     #include <sse2neon.h>
+#elif defined(__powerpc64__)
+    // GCC/Clang ship SSE2 compatibility headers for POWER.
+    #ifndef NO_WARN_X86_INTRINSICS
+        #define NO_WARN_X86_INTRINSICS
+    #endif
+    #include <emmintrin.h>
 #elif((defined __clang__) ||(__GNUC__ > 4) || ((__GNUC__ == 4) && (__GNUC_MINOR__ >= 5)))
     #include <cpuid.h>
     #include <x86intrin.h>
@@ -746,7 +752,7 @@ void CpuSwizzleBlt( // #########################################################
                     int CpuInfo[4];
                     __cpuid(CpuInfo, 1);
                     StreamingLoadSupported = ((CpuInfo[2] & (1 << 19)) != 0); // ECX[19] = SSE4.1
-                #elif(defined(__ARM_ARCH))
+                #elif(defined(__ARM_ARCH) || defined(__powerpc64__))
                     #define MOVNTDQA_R(Reg, Src) ((Reg) = (Reg))
                     StreamingLoadSupported = 0;
                 #elif((defined __clang__) || (__GNUC__ > 4) || (__GNUC__ == 4) && (__GNUC_MINOR__ >= 5))
