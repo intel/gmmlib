@@ -46,7 +46,6 @@ if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "^aarch")
     -Wa,--noexecstack
     -fno-strict-aliasing
     # Common defines
-    -DUSE_NEON
     # Other common flags
     -fstack-protector
     -fdata-sections
