@@ -19,7 +19,7 @@
 # OTHER DEALINGS IN THE SOFTWARE.
 
 #this file should contain only compiler and linker flags
-if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "^aarch")
+if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "^(aarch|ppc64le|powerpc64le)")
     SET (GMMLIB_COMPILER_FLAGS_COMMON
     #general warnings
     #-Wall
@@ -174,7 +174,7 @@ foreach (flag ${GMMLIB_COMPILER_CXX_FLAGS_COMMON})
     SET (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${flag}")
 endforeach()
 
-if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "^aarch")
+if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "^(aarch|ppc64le|powerpc64le)")
     SET(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS}")
     SET(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS}")
 else()
