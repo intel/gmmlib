@@ -23,6 +23,7 @@ if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "^aarch")
     SET (GMMLIB_COMPILER_FLAGS_COMMON
     #general warnings
     #-Wall
+    -Wformat
     -Winit-self
     -Winvalid-pch
     -Wpointer-arith
