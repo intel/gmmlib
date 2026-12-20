@@ -167,6 +167,14 @@ endif()
 
 if (${CMAKE_SYSTEM_PROCESSOR} MATCHES "^aarch")
     set(GMMLIB_MARCH "armv8-a+fp+simd")
+    set(GMMLIB_ARCH_FLAG "-march=${GMMLIB_MARCH}")
+elseif (${CMAKE_SYSTEM_PROCESSOR} MATCHES "^(ppc64le|powerpc64le)")
+    # POWER8 is the ppc64le baseline. Newer CPUs are opt-in, e.g.
+    # -DGMMLIB_MARCH=power9 or -DGMMLIB_MARCH=power10.
+    if("${GMMLIB_MARCH}" STREQUAL "")
+        set(GMMLIB_MARCH "power8")
+    endif()
+    set(GMMLIB_ARCH_FLAG "-mcpu=${GMMLIB_MARCH}")
 elseif("${GMMLIB_MARCH}" STREQUAL "")
     set(GMMLIB_MARCH "corei7")
 endif()

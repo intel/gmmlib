@@ -77,7 +77,7 @@ extern const SWIZZLE_DESCRIPTOR INTEL_64KB_UNDEFINED_64_128bpp;
 // Set packing alignment
 #pragma pack(push, 8)
 
-#if defined(__ARM_ARCH)
+#if defined(__ARM_ARCH) || defined(__powerpc64__)
 #define GMM_STDCALL            // GMM function calling convention
 #else
 #define GMM_STDCALL             __stdcall   // GMM function calling convention

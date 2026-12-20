@@ -34,7 +34,7 @@ OTHER DEALINGS IN THE SOFTWARE.
     #if defined __x86_64__
         #define __stdcall       // deprecated for x86-64
         #define __cdecl         // deprecated for x86-64
-    #elif defined(__ARM_ARCH)
+    #elif defined(__ARM_ARCH) || defined(__powerpc64__)
         #define __stdcall
         #define __cdecl
     #else
@@ -54,7 +54,11 @@ OTHER DEALINGS IN THE SOFTWARE.
 
     #define __forceinline       inline __attribute__((__always_inline__))
 
-    #define __debugbreak()      do { asm volatile ("int3;"); } while (0)
+    #if defined(__x86_64__) || defined(__i386__)
+        #define __debugbreak()  do { asm volatile ("int3;"); } while (0)
+    #else
+        #define __debugbreak()  __builtin_trap()
+    #endif
     #define __popcnt                __builtin_popcount
 
 #else
