@@ -112,7 +112,6 @@ cc_library_shared {
         "-Wno-parentheses",
         "-Wno-pragma-pack",
         "-fexceptions",
-        "-std=c++11",
         "-fvisibility-inlines-hidden",
         "-fno-use-cxa-atexit",
         "-fno-rtti",
